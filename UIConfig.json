@@ -2,7 +2,7 @@
   "page": { "label": "Qobuz Connect" },
   "sections": [{
     "id": "receiver", "element": "section", "label": "Qobuz Connect", "icon": "fa-music",
-    "description": "Ouvrez Qobuz sur le même réseau, puis choisissez cet appareil dans Qobuz Connect. Votre abonnement Qobuz reste nécessaire. Aucun mot de passe Qobuz n’est enregistré ici. Intégration communautaire non officielle.",
+    "description": "Choisissez cet appareil dans Qobuz Connect. Pendant la lecture, la file Qobuz s’affiche directement dans la file d’attente habituelle de Volumio et s’actualise automatiquement. Les modifications de la file restent pilotées par Qobuz. Votre abonnement Qobuz reste nécessaire. Intégration communautaire non officielle.",
     "onSave": { "type": "controller", "endpoint": "music_service/qobuz_connect", "method": "saveSettings" },
     "saveButton": { "label": "Enregistrer", "data": ["name"] },
     "content": [{ "id": "name", "element": "input", "type": "text", "label": "Nom dans Qobuz Connect", "value": "Volumio" }]

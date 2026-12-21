@@ -8,6 +8,7 @@ use tokio::{
     io::{AsyncBufReadExt, BufReader},
     sync::{broadcast, mpsc, watch},
 };
+mod queue;
 
 fn emit(value: Value) {
     println!("{value}");
@@ -68,6 +69,22 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     let (exit, exit_rx) = broadcast::channel(2);
     let (devices, _) = watch::channel(Vec::new());
     let (_activate, activations) = mpsc::unbounded_channel();
+
+    let queue_client = client.clone();
+    let mut queue_tracks = tracks.clone();
+    tokio::spawn(async move {
+        let mut revision = 0_u64;
+        emit(queue::snapshot(&queue_tracks.borrow(), false, revision));
+        while queue_tracks.changed().await.is_ok() {
+            revision = revision.saturating_add(1);
+            let available = queue_client.credentials_is_set().unwrap_or(false);
+            emit(queue::snapshot(
+                &queue_tracks.borrow_and_update(),
+                available,
+                revision,
+            ));
+        }
+    });
 
     let connect = connect_module::run_connect(
         client,

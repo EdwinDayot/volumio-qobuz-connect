@@ -1,19 +1,45 @@
-# Vérification sur le matériel — 21 décembre 2026
+# Vérification de la version 0.2 — 21 décembre 2026
 
-- Volumio 4.264, Debian Bookworm, ARM 32 bits ; DAC HiFiBerry DAC2 HD.
-- Plugin installé et activé dans le gestionnaire Volumio, sans modifier ses plugins Premium.
-- « Volumio — Qobuz Connect » observé dans le sélecteur de l’application Qobuz officielle pour macOS.
-- Connexion avec les jetons transmis par Qobuz ; aucune session Onde réutilisée.
-- Lecture de « Lost Boys », Phoebe Bridgers, observée pendant plus d’une minute avec une position croissante.
-- Sortie ALSA en état RUNNING : stéréo, 48 000 Hz, transport S32_LE,
-  période de 4096 trames, tampon de 8192 trames. Ces paramètres ne constituent pas
-  une mesure de fidélité bit à bit.
-- Pause depuis Volumio : position 16 715 ms, état pause. Reprise avec la commande
-  standard `toggle` : même service `qobuz_connect`, état play, position 18 082 ms.
-- Retour vers la file Volumio : sortie du mode volatile et fermeture du DAC par le récepteur.
-- Onze tests du contrôleur passent (`npm test`).
-- Les SHA-256 du contrôleur JavaScript et du récepteur natif installés
-  correspondent aux fichiers finaux du projet et de l’archive.
+Matériel : Volumio 4.264, Debian Bookworm, ARM 32 bits, HiFiBerry DAC2 HD.
+Interface active : Artwork One 3.2.15.
 
-Le récepteur reste une intégration communautaire non officielle. Les applications
-Android et iOS n’ont pas été testées pendant cette intervention.
+## Audio
+
+- Débordement du calcul des horodatages reproduit et corrigé en élargissant les
+  champs en 64 bits avant leur multiplication ; le test a été exécuté sur le Pi.
+- Rupture du tampon provoquée avec une suspension de 500 ms d’un flux silencieux.
+  Avant correction, les callbacks audio restaient bloqués. Après correction :
+  44 callbacks, une rupture récupérée, aucune autre erreur.
+- Lecture réelle observée au-delà de trois minutes avec le DAC en état RUNNING.
+  L’utilisateur a confirmé que le son était toujours présent.
+- Pause et reprise contrôlées dans Volumio. Le flux testé est stéréo à 48 kHz,
+  transport ALSA S32_LE, période 4096 trames et tampon 8192 trames. Ces paramètres
+  ne constituent pas une mesure de fidélité bit à bit.
+
+## File native
+
+- Les requêtes REST et WebSocket standard `getQueue` renvoient les 16 titres
+  Qobuz dans la file d’attente habituelle, sans source supplémentaire dans Parcourir.
+- La position sélectionnée correspond au titre joué ; les occurrences répétées
+  restent distinctes et les identifiants 64 bits sont conservés sans arrondi.
+- La projection ne remplace ni n’enregistre la file persistante Volumio.
+- Les opérations de lecture seule, le retour à la file ordinaire et le changement
+  explicite de source sont testés sur le code réel du cœur Volumio.
+- Les contrôles natifs Classic et Artwork One ont été testés sur leurs bundles
+  réels : édition bloquée, déplacement désactivé, retour aux contrôles ordinaires.
+  Le bundle adapté d’Artwork One est effectivement servi par le Pi.
+- L’installateur est idempotent, refuse une version incompatible avant toute
+  modification, restaure les fichiers d’origine et préserve les changements
+  étrangers. Les fichiers d’origine des interfaces restent conservés.
+
+## Preuves automatiques
+
+- 18 tests JavaScript du contrôleur et du modèle de file.
+- Deux tests Rust du pont de métadonnées, exécutés sur le Pi.
+- Un test Rust de régression des horodatages, exécuté sur le Pi.
+- Test matériel de reprise ALSA et tests d’intégration du cœur et des interfaces.
+
+Les outils de contrôle visuel du bureau/navigateur étaient indisponibles lors
+de la vérification finale : le contrôle des interfaces a porté sur leur code
+réel, leurs composants et les API. Recharger l’interface pour charger le nouveau
+bundle. L’intégration demeure communautaire et non officielle.

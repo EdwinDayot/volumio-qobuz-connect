@@ -4,3 +4,4 @@ node_modules/
 bin/*
 !bin/.gitkeep
 *.zip
+__pycache__/

@@ -15,10 +15,16 @@ l’appareil depuis Qobuz.
 - `index.js` : cycle de vie Volumio, réglage du nom et attribution exclusive de la
   sortie audio. Le récepteur ne prend la sortie que lorsqu’une lecture est demandée.
   Le retour vers une autre source attend la fermeture effective du périphérique.
+- `queue.js` : projection de la file Qobuz dans la file native de Volumio. Les
+  occurrences d’un même titre restent distinctes et la file habituelle de Volumio
+  n’est jamais remplacée ni modifiée.
 - La version CPAL 0.17.3 inclut un correctif local de sa conversion de limite
   ALSA en 32 bits : une limite non signée débordante était interprétée comme un
   maximum d’une seule trame. Le tampon audio de 4096 trames est alors accepté
   sans supprimer la validation des tailles supportées.
+  Les horodatages ALSA sont également calculés en 64 bits avant multiplication.
+  Une rupture de tampon (`XRUN`) rejoint la routine de reprise ALSA existante,
+  au lieu de laisser le lecteur afficher une progression sans sortie audio.
 - `native/` : adaptateur du lecteur et du récepteur Qobine, version source figée
   `4ef5284d75226358e7b7dc02c46efb43e9d465fb`, et de `qobuz-connect` 0.1.3.
   Le mode utilisé reçoit les autorisations de l’application Qobuz. Il ne recherche
@@ -59,6 +65,31 @@ Pour revenir aux radios et aux autres sources, lancer une lecture depuis Volumio
 La file Volumio existante est conservée. Désactiver le plugin arrête le récepteur
 et retire son annonce réseau.
 
+Pendant une lecture Qobuz Connect, l’onglet **File d’attente** habituel de Volumio
+affiche directement la file Qobuz. L’ordre, les titres et le morceau sélectionné
+s’actualisent automatiquement. L’affichage est en lecture seule : les ajouts,
+suppressions et déplacements se font dans Qobuz. En quittant Qobuz Connect, la
+file Volumio habituelle réapparaît, sans avoir été remplacée ni enregistrée avec
+des titres Qobuz.
+
+`queue-support.py` ajoute cette capacité aux fichiers de Volumio 4 et prépare
+une copie adaptée de son interface. Les fichiers d’origine sont sauvegardés dans
+`/var/lib/volumio-qobuz-native-queue` et restaurés à la désinstallation. Les points
+d’intégration sont vérifiés avant toute modification ; une version incompatible
+est refusée. L’intégration est testée sur Volumio 4.264. Après une mise à jour de
+Volumio, la compatibilité des fichiers d’intégration doit être revérifiée avant
+réinstallation. Les fichiers modifiés par ailleurs ne sont pas écrasés. Recharger l’interface
+après l’installation pour utiliser la nouvelle version de la file.
+
+Les contrôles visuels de lecture seule sont adaptés pour Classic et pour
+Artwork One 3.2.15. Les mises à jour de l’interface nécessitent également une
+validation de compatibilité. Artwork One conserve sa présentation habituelle.
+
+Le test matériel de reprise se trouve dans `scripts/test-audio-underrun.py` et
+utilise le binaire de développement `audio-underrun-probe`. Il suspend brièvement
+un flux silencieux pour provoquer une rupture du tampon ; arrêter la musique
+avant de l’exécuter sur le Pi.
+
 ## Limites
 
 Intégration non officielle, non affiliée à Qobuz ou Volumio. Les modifications du
@@ -74,5 +105,6 @@ Les vérifications effectuées sur le Raspberry Pi sont consignées dans [VERIFI
 Ce plugin et ses adaptations sont sous GPL-3.0-or-later, comme Qobine.
 Qobine : https://github.com/SofusA/qobine.
 `qobuz-connect` : MIT, https://github.com/ciaens/qobuz-connect.
+Artwork One : MIT, https://github.com/michaltamas/volumio-artwork-one.
 Les dépendances conservent leurs licences respectives. Pour redistribuer le binaire,
 fournir son code source complet correspondant et les notices de ses dépendances.

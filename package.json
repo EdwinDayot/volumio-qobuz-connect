@@ -1,6 +1,6 @@
 {
   "name": "qobuz_connect",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Récepteur Qobuz Connect indépendant pour Volumio",
   "main": "index.js",
   "license": "GPL-3.0-or-later",

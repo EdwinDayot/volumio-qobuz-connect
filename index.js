@@ -8,6 +8,7 @@ const readline = require('readline');
 const { spawn } = require('child_process');
 const Q = require('kew');
 const Config = require('v-conf');
+const QobuzQueue = require('./queue');
 const SERVICE = 'qobuz_connect';
 const defer = fn => {
   const d = Q.defer();
@@ -21,6 +22,7 @@ class QobuzConnect {
     this.context = context;
     this.commandRouter = context.coreCommand;
     this.logger = context.logger;
+    this.queue = new QobuzQueue();
     this.enabled = false;
     this.claimed = false;
     this.generation = 0;
@@ -67,6 +69,9 @@ class QobuzConnect {
     return defer(async () => {
       if (this.enabled) return;
       if (!this.config) await this.onVolumioStart();
+      if (!Object.prototype.hasOwnProperty.call(this.commandRouter.stateMachine, 'volatileQueueProvider')) {
+        throw new Error('Le support de la file native est absent. Réinstallez le plugin puis redémarrez Volumio.');
+      }
       fs.accessSync(path.join(__dirname, 'bin/volumio-qobuz-receiver'), fs.constants.X_OK);
       this.enabled = true;
       this.failures = 0;
@@ -98,6 +103,7 @@ class QobuzConnect {
   startReceiver() {
     return new Promise((resolve, reject) => {
       if (!this.enabled) return reject(new Error('Récepteur désactivé'));
+      this.queue.reset();
       fs.rmSync(this.audioLock, { force: true });
       const binary = path.join(__dirname, 'bin/volumio-qobuz-receiver');
       const child = spawn(binary, [], {
@@ -119,7 +125,7 @@ class QobuzConnect {
       const timer = setTimeout(() => { child.kill('SIGTERM'); reject(new Error('Le récepteur ne démarre pas')); }, 20_000);
       const lines = readline.createInterface({ input: child.stdout });
       lines.on('line', line => {
-        if (this.child !== child || line.length > 100_000) return;
+        if (this.child !== child || line.length > 4 * 1024 * 1024) return;
         let event;
         try { event = JSON.parse(line); } catch { return; }
         if (event.event === 'ready') {
@@ -129,6 +135,8 @@ class QobuzConnect {
           resolve();
         } else if (event.event === 'state') {
           this.updateState(event);
+        } else if (event.event === 'queue') {
+          this.updateQueue(event);
         } else if (event.event === 'notice' || event.event === 'error') {
           // Never forward arbitrary provider responses or bearer credentials.
           if (Date.now() - (this.lastNotice || 0) > 10_000) {
@@ -147,6 +155,7 @@ class QobuzConnect {
         lines.close();
         if (this.child !== child) return;
         this.child = null;
+        this.queue.reset();
         fs.rmSync(this.audioLock, { force: true });
         this.release();
         if (!ready) reject(new Error('Le récepteur a quitté pendant le démarrage'));
@@ -162,6 +171,28 @@ class QobuzConnect {
   }
 
   mpd() { return this.commandRouter.pluginManager.getPlugin('music_service', 'mpd'); }
+
+  ownsPlayback() {
+    const sm = this.commandRouter.stateMachine;
+    return this.claimed && sm.isVolatile && sm.volatileService === SERVICE;
+  }
+
+  updateQueue(event) {
+    if (!this.queue.update(event)) return;
+    if (this.ownsPlayback() && !this.waitingForAudio && this.state.uri) {
+      this.state = { ...this.state, position: this.queue.position };
+      this.commandRouter.servicePushState({ ...this.state }, SERVICE);
+      this.publishQueue();
+    }
+  }
+
+  publishQueue() {
+    const sm = this.commandRouter.stateMachine;
+    if (!this.claimed || this.waitingForAudio || !sm.isVolatile || sm.volatileService !== SERVICE ||
+        this.publishedQueueRevision === this.queue.revision) return;
+    this.publishedQueueRevision = this.queue.revision;
+    this.commandRouter.volumioPushQueue(this.queue.toVolumioQueue());
+  }
 
   audioStatusPath() {
     const alsa = this.commandRouter.pluginManager.getPlugin('audio_interface', 'alsa_controller');
@@ -226,8 +257,9 @@ class QobuzConnect {
       if (!this.enabled || generation !== this.generation) throw new Error('Prise de contrôle annulée');
       mpd.ignoreUpdate(true);
       sm.setConsumeUpdateService(undefined);
-      sm.setVolatile({ service: SERVICE, callback: () => this.yieldAudio() });
+      sm.setVolatile({ service: SERVICE, callback: () => this.yieldAudio(), queue: () => this.queue.toVolumioQueue() });
       this.claimed = true;
+      this.publishedQueueRevision = null;
       this.waitingForAudio = true;
       this.lastState = null;
       clearTimeout(this.audioStartTimer);
@@ -282,7 +314,7 @@ class QobuzConnect {
   }
 
   updateState(event) {
-    if (!this.claimed || !this.enabled) return;
+    if (!this.ownsPlayback() || !this.enabled) return;
     if (event.audio_open) {
       this.waitingForAudio = false;
       clearTimeout(this.audioStartTimer);
@@ -292,6 +324,7 @@ class QobuzConnect {
     const track = event.track || {};
     this.state = {
       service: SERVICE, status: event.status === 'play' ? 'play' : 'pause',
+      position: this.queue.position, queueLabel: 'Qobuz Connect · Lecture seule',
       title: track.title || 'Qobuz Connect', artist: track.artist_name || '', album: track.album_title || '',
       albumart: track.image || '', uri: track.id ? `qobuz-connect/${track.id}` : '',
       duration: track.duration_seconds || 0, seek: event.position || 0,
@@ -303,6 +336,7 @@ class QobuzConnect {
     if (key !== this.lastState) {
       this.lastState = key;
       this.commandRouter.servicePushState({ ...this.state }, SERVICE);
+      this.publishQueue();
     }
   }
 
@@ -350,6 +384,7 @@ class QobuzConnect {
         await new Promise(resolve => this.server.close(resolve));
         this.server = null;
       }
+      this.queue.reset();
     });
   }
 }

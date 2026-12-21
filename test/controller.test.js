@@ -18,7 +18,8 @@ function fixture(t) {
   const router = { stateMachine: sm,
     pluginManager: { getPlugin: category => category === 'music_service' ? mpd : null },
     volumioStop: async () => { calls.push('stop:previous'); },
-    servicePushState: state => calls.push({ ...state }), pushToastMessage: () => {} };
+    servicePushState: state => calls.push({ ...state }),
+    volumioPushQueue: queue => calls.push({ queue }), pushToastMessage: () => {} };
   const plugin = new Controller({ coreCommand: router, logger: { info() {}, warn() {} } });
   const audioStatus = path.join(directory, 'alsa.status');
   fs.writeFileSync(audioStatus, 'closed\n');
@@ -128,4 +129,28 @@ test('Volumio volatile playback uses play, while queue playback can use resume',
   await plugin.play();
   await plugin.resume();
   assert.deepEqual(calls.map(line => JSON.parse(line)), [{ command: 'play' }, { command: 'play' }]);
+});
+
+test('Qobuz snapshots update the native queue and selected position only during ownership', async t => {
+  const { plugin, calls } = fixture(t);
+  const song = id => ({ id: String(id), title: 'Track '+id, artist:'Artist', album:'Album', duration:120, albumart:'' });
+  plugin.updateQueue({ revision:1, available:true, items:[song(1),song(2)], current_id:'2' });
+  assert.deepEqual(calls, []);
+  await plugin.acquire();
+  plugin.updateState({ status:'play', audio_open:true, track:{id:42,title:'Track 2'} });
+  assert.equal(plugin.state.position, 1);
+  assert.equal(calls.filter(item => item?.queue).at(-1).queue.length, 2);
+  plugin.updateQueue({ revision:2, available:true, items:[song(2)], current_id:'2' });
+  assert.equal(plugin.state.position, 0);
+  assert.equal(calls.filter(item => item?.queue).at(-1).queue.length, 1);
+});
+
+test('late native events cannot take over another volatile service', async t => {
+  const { plugin, calls, sm } = fixture(t);
+  await plugin.acquire();
+  sm.volatileService = 'soloist_connect';
+  calls.length = 0;
+  plugin.updateQueue({ revision:1, available:true, items:[], current_id:null });
+  plugin.updateState({ status:'play', audio_open:true, track:{id:42,title:'Late update'} });
+  assert.deepEqual(calls, []);
 });

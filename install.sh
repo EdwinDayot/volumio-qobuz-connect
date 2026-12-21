@@ -8,5 +8,6 @@ if printf '%s\n' "$LIBRARIES" | grep -q 'not found'; then
   echo 'Missing runtime libraries; installation failed.'
   exit 1
 fi
+python3 "$PLUGIN_DIR/queue-support.py" install
 echo 'Qobuz Connect Community installed'
 echo 'plugininstallend'
