@@ -1,0 +1,23 @@
+{
+  "name": "qobuz_connect",
+  "version": "0.1.0",
+  "description": "Récepteur Qobuz Connect indépendant pour Volumio",
+  "main": "index.js",
+  "license": "GPL-3.0-or-later",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/EdwinDayot/volumio-qobuz-connect.git"
+  },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "engines": { "node": ">=20", "volumio": ">=4" },
+  "volumio_info": {
+    "prettyName": "Qobuz Connect Community",
+    "plugin_type": "music_service",
+    "icon": "fa-music",
+    "os": ["bookworm"],
+    "architectures": ["armhf"],
+    "boot_priority": 10,
+    "details": "Sélectionnez Volumio directement depuis Qobuz Connect. Abonnement Qobuz actif requis. Intégration communautaire, non affiliée à Qobuz."
+  },
+  "dependencies": { "kew": "0.7.0", "v-conf": "1.4.2" }
+}

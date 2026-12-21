@@ -1,0 +1,10 @@
+{
+  "page": { "label": "Qobuz Connect" },
+  "sections": [{
+    "id": "receiver", "element": "section", "label": "Qobuz Connect", "icon": "fa-music",
+    "description": "Ouvrez Qobuz sur le même réseau, puis choisissez cet appareil dans Qobuz Connect. Votre abonnement Qobuz reste nécessaire. Aucun mot de passe Qobuz n’est enregistré ici. Intégration communautaire non officielle.",
+    "onSave": { "type": "controller", "endpoint": "music_service/qobuz_connect", "method": "saveSettings" },
+    "saveButton": { "label": "Enregistrer", "data": ["name"] },
+    "content": [{ "id": "name", "element": "input", "type": "text", "label": "Nom dans Qobuz Connect", "value": "Volumio" }]
+  }]
+}
